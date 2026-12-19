@@ -226,6 +226,63 @@ class ReplyTest extends TestCase
         $this->assertSame(0, Reply::count());
     }
 
+    // ---- リプライの削除 ----
+
+    public function test_user_can_delete_own_reply(): void
+    {
+        $reply = $this->createReply($this->other, '自分のリプライ');
+
+        $this->actingAs($this->other)
+            ->delete(route('replies.destroy', $reply))
+            ->assertRedirect(route('posts.show', $this->post));
+
+        $this->assertModelMissing($reply);
+    }
+
+    public function test_user_cannot_delete_others_reply(): void
+    {
+        $reply = $this->createReply($this->other, 'ほかの人のリプライ');
+        $stranger = User::factory()->create();
+
+        $this->actingAs($stranger)
+            ->delete(route('replies.destroy', $reply))
+            ->assertForbidden();
+
+        $this->assertModelExists($reply);
+    }
+
+    public function test_post_owner_cannot_delete_others_reply_on_own_post(): void
+    {
+        $reply = $this->createReply($this->other, 'ほかの人のリプライ');
+
+        $this->actingAs($this->author)
+            ->delete(route('replies.destroy', $reply))
+            ->assertForbidden();
+
+        $this->assertModelExists($reply);
+    }
+
+    public function test_delete_button_is_shown_only_for_own_replies(): void
+    {
+        $own = $this->createReply($this->other, '自分のリプライ');
+        $others = $this->createReply($this->author, 'ほかの人のリプライ');
+
+        $this->actingAs($this->other)
+            ->get(route('posts.show', $this->post))
+            ->assertSee(route('replies.destroy', $own))
+            ->assertDontSee(route('replies.destroy', $others));
+    }
+
+    public function test_guest_cannot_delete_reply(): void
+    {
+        $reply = $this->createReply($this->other, 'リプライ');
+
+        $this->delete(route('replies.destroy', $reply))
+            ->assertRedirect(route('login'));
+
+        $this->assertModelExists($reply);
+    }
+
     // ---- 消したときの扱い ----
 
     public function test_deleting_post_deletes_its_replies(): void
