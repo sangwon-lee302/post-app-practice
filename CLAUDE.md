@@ -30,9 +30,10 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - **認証は Laravel Fortify**（Breeze や Jetstream ではない）。認証用のコントローラーはなく、`routes/web.php` にもログイン関連のルートはありません。ログイン・登録・ログアウト・パスワードリセットのルートは Fortify 自身が登録します。ビューの指定は `app/Providers/FortifyServiceProvider.php`（`auth.login`・`auth.register`）、ユーザー作成の処理は `app/Actions/Fortify/`、有効な機能は `config/fortify.php`（登録とパスワードリセットのみ）にあります。ログイン後の遷移先は `/posts` です（`config/fortify.php` の `home` と `RouteServiceProvider::HOME`）。
 - **投稿**: `routes/web.php` にあるのは `auth` ミドルウェア配下の一覧・編集・更新・削除だけです（新規作成・詳細表示はなし）。処理はすべて `PostController` にあり、バリデーションは `$request->validate()` で直接書いています（FormRequest クラスは使っていない）。
 - **認可**: `app/Policies/PostPolicy.php`（`update`・`delete` は投稿者本人のみ）は Laravel の自動検出で読み込まれるため、`AuthServiceProvider::$policies` は意図的に空です。チェックは 2 か所で行っています。コントローラーの `$this->authorize()`（URL を直接開くと 403）と、`posts/index.blade.php` の `@can`・`@canany`（ボタンを隠す）です。操作を追加するときは両方をそろえてください。
-- **データ**: `users` 1–N `posts` N–1 `categories`。ユーザーを削除すると `posts.user_id` によって投稿も消えます（cascade）。`posts.category_id` には cascade がありません。
+- **データ**: `users` 1–N `posts` N–1 `categories`、`posts` 1–N `replies` N–1 `users`。ユーザーを削除すると `posts.user_id` によって投稿も消えます（cascade）。`posts.category_id` には cascade がありません。`replies` は `post_id`・`user_id` の両方が cascade なので、ポストを消してもユーザーを消してもリプライは消えます。`replies.content` は varchar(255) です。
+- **Factory** は `UserFactory` と `ReplyFactory` だけです（`Post`・`Category` は `HasFactory` を使っていますが Factory はありません）。`ReplyFactory` を使うときは、リプライ先を `->for($post)` で必ず指定してください。
 - **ビュー**は共通レイアウトを使わない単独の Blade ファイルで、CSS は各ファイル内の `<style>` に書いています。Vite・Tailwind は使っていません（`package.json`・`vite.config.js` は Laravel の雛形の残り）。
-- **テスト**は、まだ Laravel 標準のサンプルテストしかありません。
+- **テスト**は、投稿本文の文字数上限の `tests/Feature/PostContentMaxLengthTest.php`、リプライ機能の `tests/Feature/ReplyTest.php`、Laravel 標準のサンプルテストがあります。投稿の一覧・削除や認証のテストはまだありません。
 
 ## コード以外のフォルダ
 
