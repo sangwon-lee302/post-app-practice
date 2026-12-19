@@ -49,6 +49,13 @@ class ReplyTest extends TestCase
             ->create(['content' => $content]);
     }
 
+    private function sendReply(User $user, array $data)
+    {
+        return $this->actingAs($user)
+            ->from(route('posts.show', $this->post))
+            ->post(route('replies.store', $this->post), $data);
+    }
+
     // ---- 詳細ページの表示 ----
 
     public function test_show_page_displays_post_title_and_content(): void
@@ -116,6 +123,107 @@ class ReplyTest extends TestCase
         $this->actingAs($this->other)
             ->get('/posts/999999')
             ->assertNotFound();
+    }
+
+    // ---- リプライの送信 ----
+
+    public function test_reply_is_saved_and_redirects_to_show_page(): void
+    {
+        $this->sendReply($this->other, ['content' => 'いいですね！'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('posts.show', $this->post));
+
+        $this->assertSame(1, Reply::count());
+        $this->assertDatabaseHas('replies', [
+            'post_id' => $this->post->id,
+            'user_id' => $this->other->id,
+            'content' => 'いいですね！',
+        ]);
+
+        $this->actingAs($this->other)
+            ->get(route('posts.show', $this->post))
+            ->assertSee('いいですね！');
+    }
+
+    public function test_empty_reply_is_rejected(): void
+    {
+        $this->sendReply($this->other, ['content' => ''])
+            ->assertRedirect(route('posts.show', $this->post))
+            ->assertSessionHasErrors(['content' => '本文を入力してください。']);
+
+        $this->assertSame(0, Reply::count());
+    }
+
+    public function test_empty_reply_error_is_displayed_on_show_page(): void
+    {
+        $this->followingRedirects()
+            ->sendReply($this->other, ['content' => ''])
+            ->assertOk()
+            ->assertSee('本文を入力してください。');
+
+        $this->assertSame(0, Reply::count());
+    }
+
+    public function test_whitespace_only_reply_is_rejected(): void
+    {
+        foreach (['   ', "\r\n\r\n", '　　', " 　\n"] as $content) {
+            $this->sendReply($this->other, ['content' => $content])
+                ->assertSessionHasErrors(['content' => '本文を入力してください。']);
+        }
+
+        $this->assertSame(0, Reply::count());
+    }
+
+    public function test_non_string_reply_is_rejected(): void
+    {
+        $this->sendReply($this->other, ['content' => ['配列']])
+            ->assertSessionHasErrors(['content' => '本文は文字列で入力してください。']);
+
+        $this->assertSame(0, Reply::count());
+    }
+
+    public function test_reply_with_255_characters_can_be_saved(): void
+    {
+        $content = str_repeat('あ', 255);
+
+        $this->sendReply($this->other, ['content' => $content])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($content, Reply::sole()->content);
+    }
+
+    public function test_reply_with_256_characters_is_rejected(): void
+    {
+        $this->sendReply($this->other, ['content' => str_repeat('あ', 256)])
+            ->assertSessionHasErrors(['content' => '本文は255字以内で入力してください。']);
+
+        $this->assertSame(0, Reply::count());
+    }
+
+    public function test_reply_longer_than_post_limit_can_be_saved(): void
+    {
+        $content = str_repeat('あ', Post::CONTENT_MAX_LENGTH + 1);
+
+        $this->sendReply($this->other, ['content' => $content])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($content, Reply::sole()->content);
+    }
+
+    public function test_user_id_in_request_is_ignored(): void
+    {
+        $this->sendReply($this->other, ['content' => 'なりすまし', 'user_id' => $this->author->id])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($this->other->id, Reply::sole()->user_id);
+    }
+
+    public function test_guest_cannot_send_reply(): void
+    {
+        $this->post(route('replies.store', $this->post), ['content' => 'ゲストです'])
+            ->assertRedirect(route('login'));
+
+        $this->assertSame(0, Reply::count());
     }
 
     // ---- 消したときの扱い ----

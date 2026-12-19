@@ -38,6 +38,15 @@
         .empty { color: #5B6570; text-align: center; padding: 3.5rem 1rem; }
         .section-title { padding: 0.7rem 1rem; font-weight: 800; font-size: 0.96rem; border-bottom: 1px solid #EFF1F4; }
         .reply .avatar { width: 36px; height: 36px; font-size: 0.95rem; }
+        .reply-form { padding: 0.9rem 1rem 1.2rem; }
+        .reply-form label { display: block; font-weight: 700; font-size: 0.9rem; margin-bottom: 0.4rem; }
+        .reply-form textarea { width: 100%; min-height: 5.5rem; padding: 0.6rem 0.75rem; border: 1px solid #D3D9DE; border-radius: 12px; font-size: 0.94rem; line-height: 1.6; font-family: inherit; resize: vertical; }
+        .reply-form textarea:focus-visible { outline: 2px solid #E8792B; outline-offset: 1px; border-color: transparent; }
+        .reply-form .error { color: #D6402C; font-size: 0.83rem; margin-top: 0.3rem; }
+        .reply-form .actions { display: flex; justify-content: flex-end; margin-top: 0.6rem; }
+        .reply-btn { background: #0F1419; color: #FFFFFF; border: none; padding: 0.5rem 1.2rem; border-radius: 999px; font-size: 0.86rem; font-weight: 700; cursor: pointer; font-family: inherit; }
+        .reply-btn:hover { background: #272C30; }
+        .reply-btn:focus-visible { outline: 2px solid #E8792B; outline-offset: 2px; }
     </style>
 </head>
 <body>
@@ -123,6 +132,18 @@
                     </article>
                 @endforeach
             @endif
+
+            <form class="reply-form" action="{{ route('replies.store', $post) }}" method="POST">
+                @csrf
+                <label for="content">リプライ</label>
+                <textarea id="content" name="content" required>{{ is_string(old('content')) ? old('content') : '' }}</textarea>
+                @error('content')
+                    <p class="error">{{ $message }}</p>
+                @enderror
+                <div class="actions">
+                    <button type="submit" class="reply-btn">リプライする</button>
+                </div>
+            </form>
         </main>
     </div>
 </body>
