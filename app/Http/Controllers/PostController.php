@@ -28,10 +28,19 @@ class PostController extends Controller
     {
         $this->authorize('update', $post);
 
+        // ブラウザは改行を \r\n で送るため、\n にそろえて改行を 1 字として数える
+        if (is_string($request->input('content'))) {
+            $request->merge([
+                'content' => str_replace(["\r\n", "\r"], "\n", $request->input('content')),
+            ]);
+        }
+
         $validated = $request->validate([
             'title' => 'required|string|max:255',
-            'content' => 'required|string',
+            'content' => 'required|string|max:'.Post::CONTENT_MAX_LENGTH,
             'category_id' => 'required|exists:categories,id',
+        ], [
+            'content.max' => '本文は'.Post::CONTENT_MAX_LENGTH.'字以内で入力してください。',
         ]);
 
         $post->update($validated);
