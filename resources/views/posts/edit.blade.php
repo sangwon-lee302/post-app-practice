@@ -28,6 +28,8 @@
         .btn-secondary:hover { background: #F7F8F9; }
         .btn:focus-visible { outline: 2px solid #E8792B; outline-offset: 2px; }
         .error { color: #D6402C; font-size: 0.83rem; margin-top: 0.3rem; }
+        .counter { color: #5B6570; font-size: 0.8rem; margin-top: 0.3rem; text-align: right; }
+        .counter.over { color: #D6402C; font-weight: 700; }
     </style>
 </head>
 <body>
@@ -66,7 +68,20 @@
 
                 <div class="form-group">
                     <label for="content">本文</label>
-                    <textarea id="content" name="content" required>{{ old('content', $post->content) }}</textarea>
+                    @php
+                        $content = old('content', $post->content);
+                        $content = is_string($content) ? $content : '';
+                        $maxLength = \App\Models\Post::CONTENT_MAX_LENGTH;
+                        $remaining = $maxLength - mb_strlen(str_replace(["\r\n", "\r"], "\n", $content));
+                    @endphp
+                    <textarea id="content" name="content" data-max="{{ $maxLength }}" aria-describedby="content-counter" required>{{ $content }}</textarea>
+                    <p id="content-counter" class="counter {{ $remaining < 0 ? 'over' : '' }}" aria-live="polite">
+                        @if ($remaining < 0)
+                            {{ -$remaining }} 文字オーバー
+                        @else
+                            残り {{ $remaining }} 文字
+                        @endif
+                    </p>
                     @error('content')
                         <p class="error">{{ $message }}</p>
                     @enderror
@@ -79,5 +94,26 @@
             </form>
         </main>
     </div>
+
+    <script>
+        // 本文の残り字数を入力のたびに更新する（サーバーの mb_strlen と同じく、改行・絵文字は 1 字と数える）
+        (() => {
+            const textarea = document.getElementById('content');
+            const counter = document.getElementById('content-counter');
+            const max = Number(textarea.dataset.max);
+
+            const update = () => {
+                const length = Array.from(textarea.value.replace(/\r\n?/g, '\n')).length;
+                const remaining = max - length;
+                counter.textContent = remaining < 0
+                    ? `${-remaining} 文字オーバー`
+                    : `残り ${remaining} 文字`;
+                counter.classList.toggle('over', remaining < 0);
+            };
+
+            textarea.addEventListener('input', update);
+            update();
+        })();
+    </script>
 </body>
 </html>

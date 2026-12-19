@@ -74,4 +74,23 @@ class PostContentMaxLengthTest extends TestCase
 
         $this->assertSame(str_repeat('あ', 138)."\n".'い', $this->post->fresh()->content);
     }
+
+    public function test_edit_page_shows_remaining_characters(): void
+    {
+        // 「元の本文」は4字なので、残りは136文字
+        $this->actingAs($this->user)
+            ->get(route('posts.edit', $this->post))
+            ->assertOk()
+            ->assertSee('残り 136 文字');
+    }
+
+    public function test_edit_page_shows_overflow_after_rejected_update(): void
+    {
+        $this->updateContent(str_repeat('あ', 145));
+
+        $this->actingAs($this->user)
+            ->get(route('posts.edit', $this->post))
+            ->assertSee('5 文字オーバー')
+            ->assertSee('本文は140字以内で入力してください。');
+    }
 }
