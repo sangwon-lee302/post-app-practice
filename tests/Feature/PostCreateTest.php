@@ -109,6 +109,24 @@ class PostCreateTest extends TestCase
             ->assertSeeInOrder(['書く人', '新しいポストのタイトル', '新しいポストの本文', '前からあるポスト']);
     }
 
+    public function test_new_post_created_in_same_second_still_appears_first(): void
+    {
+        $this->freezeTime();
+
+        Post::create([
+            'user_id' => $this->other->id,
+            'category_id' => $this->category->id,
+            'title' => '同じ時刻のポスト',
+            'content' => '同じ時刻の本文',
+        ]);
+
+        $this->sendPost($this->validData());
+
+        $this->actingAs($this->user)
+            ->get(route('posts.index'))
+            ->assertSeeInOrder(['新しいポストのタイトル', '同じ時刻のポスト']);
+    }
+
     public function test_new_post_shows_edit_and_delete_actions_to_author(): void
     {
         $this->sendPost($this->validData());

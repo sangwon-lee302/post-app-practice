@@ -10,7 +10,8 @@ class PostController extends Controller
 {
     public function index()
     {
-        $posts = Post::with(['user', 'category'])->latest()->get();
+        // 新しい順。作成日時が同じときは id の大きい（後から作った）方を先にする
+        $posts = Post::with(['user', 'category'])->latest()->latest('id')->get();
 
         return view('posts.index', compact('posts'));
     }
