@@ -43,7 +43,16 @@ class PostCreateTest extends TestCase
             ->post(route('posts.store'), $data);
     }
 
-    // ---- 作成画面 ----
+    // ---- 入口と作成画面 ----
+
+    public function test_timeline_has_link_to_create_page(): void
+    {
+        $this->actingAs($this->user)
+            ->get(route('posts.index'))
+            ->assertOk()
+            ->assertSee('href="'.route('posts.create').'"', false)
+            ->assertSee('ポストする');
+    }
 
     public function test_create_page_shows_form_with_title_topic_and_content(): void
     {
