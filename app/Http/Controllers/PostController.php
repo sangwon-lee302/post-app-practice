@@ -15,6 +15,23 @@ class PostController extends Controller
         return view('posts.index', compact('posts'));
     }
 
+    public function create()
+    {
+        $categories = Category::orderBy('id')->get();
+
+        return view('posts.create', compact('categories'));
+    }
+
+    public function store(Request $request)
+    {
+        $validated = $this->validatePost($request);
+
+        // 投稿者はリクエストの値ではなく、ログイン中のユーザーにする
+        $request->user()->posts()->create($validated);
+
+        return redirect()->route('posts.index');
+    }
+
     public function show(Post $post)
     {
         $post->load(['user', 'category']);
@@ -53,7 +70,7 @@ class PostController extends Controller
     }
 
     /**
-     * ポストの入力チェック
+     * 作成・更新で共通の入力チェック
      */
     private function validatePost(Request $request): array
     {
